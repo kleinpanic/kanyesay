@@ -134,9 +134,22 @@ initialize_config() {
     fi
 }
 
-# Load configuration from the config file
+# Load configuration from the config file.
+# The file is parsed as plain key=value lines rather than sourced, so a value
+# like "(@)" is read literally instead of being run as shell code.
 load_config() {
-    source "$config_file"
+    local key value
+    while IFS='=' read -r key value || [ -n "$key" ]; do
+        # Strip one pair of surrounding quotes, if present
+        if [[ "$value" =~ ^\"(.*)\"$ || "$value" =~ ^\'(.*)\'$ ]]; then
+            value="${BASH_REMATCH[1]}"
+        fi
+        case "$key" in
+            wrap_width) wrap_width="$value" ;;
+            thought_bubble) thought_bubble="$value" ;;
+            selected_kanye) selected_kanye="$value" ;;
+        esac
+    done < "$config_file"
     wrap_width=${wrap_width:-$default_wrap_width}
     thought_bubble=${thought_bubble:-$default_thought_bubble}
     selected_kanye=${selected_kanye:-$default_kanye}
@@ -263,6 +276,17 @@ install_kanyesay() {
 # Parse options
 initialize_config
 load_config
+
+# getopts only understands short options, so map the documented long form
+args=()
+for arg in "$@"; do
+    case "$arg" in
+        --install) args+=("-i") ;;
+        *) args+=("$arg") ;;
+    esac
+done
+set -- "${args[@]}"
+
 while getopts "W:t:c:Chsi" opt; do
     case ${opt} in
         W ) wrap_width="$OPTARG" ;;
@@ -275,6 +299,17 @@ while getopts "W:t:c:Chsi" opt; do
         \? ) show_help; exit 1 ;;
     esac
 done
+shift $((OPTIND - 1))
+
+# A message given as plain arguments works like -c
+if [ -z "$message" ] && [ $# -gt 0 ]; then
+    message="$*"
+fi
+
+if ! [[ "$wrap_width" =~ ^[1-9][0-9]*$ ]]; then
+    echo "Error: wrap width must be a positive whole number (got '$wrap_width')." >&2
+    exit 1
+fi
 
 # Save to config if -C was used
 if [ "$use_config_save" = true ]; then
@@ -284,10 +319,18 @@ fi
 # Fetch a random Kanye quote if no custom message
 if [ -z "$message" ]; then
     if ! command -v curl &> /dev/null || ! command -v jq &> /dev/null; then
-        echo "Error: curl and jq are required for fetching quotes."
+        echo "Error: curl and jq are required for fetching quotes." >&2
         exit 1
     fi
-    message=$(curl -s https://api.kanye.rest/ | jq -r '.quote')
+    if ! response=$(curl -fsS --max-time 10 https://api.kanye.rest/ 2>/dev/null); then
+        echo "Error: could not reach api.kanye.rest. Use -c \"message\" to show your own text." >&2
+        exit 1
+    fi
+    message=$(printf '%s' "$response" | jq -r '.quote // empty' 2>/dev/null)
+    if [ -z "$message" ]; then
+        echo "Error: api.kanye.rest returned no quote. Use -c \"message\" to show your own text." >&2
+        exit 1
+    fi
 fi
 
 # Function to wrap text and calculate the longest line
@@ -305,7 +348,7 @@ bubble_bottom=$(printf "‾%.0s" $(seq 1 $((max_length + 2))))
 
 # Print the "kanyesay" output with dynamic borders and properly aligned sides
 echo " $bubble_top"
-echo "$bubble_content" | while read -r line; do
+echo "$bubble_content" | while IFS= read -r line; do
     printf "| %-*s |\n" "$max_length" "$line"
 done
 echo " $bubble_bottom"
