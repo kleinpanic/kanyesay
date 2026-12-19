@@ -1,28 +1,45 @@
 # kanyesay
 
-`kanyesay` is a fun, configurable command-line program that displays Kanye West quotes in an ASCII art speech bubble with various customizations. You can fetch random Kanye quotes from an API, customize the wrap width, change the thought bubble character, select different ASCII representations of Kanye, and even install the program globally.
+[![CI](https://github.com/kleinpanic/kanyesay/actions/workflows/ci.yml/badge.svg)](https://github.com/kleinpanic/kanyesay/actions/workflows/ci.yml)
+
+`kanyesay` is a fun, configurable Bash command-line program that shows Kanye West quotes in a speech bubble above ASCII art of Kanye, cowsay-style. It fetches a random quote from the [kanye.rest](https://kanye.rest) API, or shows your own text.
 
 ## Features
 
-- Fetches random Kanye West quotes from [kanye.rest API](https://api.kanye.rest).
-- Customizable speech bubble wrap width.
-- Choose different ASCII art styles for Kanye.
-- Persistent configurations saved in `~/.config/kanyesay/config.conf`.
-- Installation option to make `kanyesay` accessible globally.
+- Random Kanye West quotes from `https://api.kanye.rest/`.
+- Your own message instead of a quote.
+- Adjustable wrap width and thought-bubble characters.
+- Three ASCII art Kanyes to choose from.
+- Settings saved in `~/.config/kanyesay/config.conf`.
+- Optional global install to `/usr/local/bin/kanyesay`.
+
+## Requirements
+
+- Bash
+- `curl` and `jq` (only needed to fetch random quotes; `-c` works without them)
+- `fold`, `awk`, `sort` and `seq` (standard on Linux)
 
 ## Installation
 
-You can install `kanyesay` globally on your system:
+Run it straight from the repo:
+
+```bash
+git clone https://github.com/kleinpanic/kanyesay.git
+cd kanyesay
+./kanyesay.sh
+```
+
+Or install it globally:
 
 ```bash
 ./kanyesay.sh --install
 ```
 
-This will prompt you with three options:
+This asks you to choose:
 
-1. **Continue** - Checks for dependencies, installs them if necessary, and installs `kanyesay` to `/usr/local/bin`.
-2. **Cancel** - Exits without installing.
-3. **Dependency Check Only** - Checks for dependencies but does not install the program globally.
+1. **Continue** - checks for `curl` and `jq`, installs any that are missing with `apt`, `yum` or `pacman` (uses `sudo`), then copies the script to `/usr/local/bin/kanyesay`.
+2. **Cancel** - exits without installing.
+3. **Dependency check only** - reports whether `curl` and `jq` are installed, then exits.
 
 ## Usage
 
@@ -30,66 +47,58 @@ This will prompt you with three options:
 kanyesay [options] [message]
 ```
 
+With no message, `kanyesay` fetches a random quote. Any words left after the options are shown as the message, the same as `-c`.
+
 ### Options
 
-- `-W <width>` : Set the wrap width for the speech bubble (default: 40).
-- `-t <character(s)>` : Set custom thought bubble characters (default: `(@)`).
-- `-c <message>` : Display a custom message instead of a random Kanye quote.
-- `-C` : Save the current settings (`-W`, `-t`) to the config file as the new defaults.
-- `-s` : Kanye selection mode, which allows you to choose from three ASCII art versions of Kanye West.
-- `-i` or `--install` : Install `kanyesay` globally.
-- `-h` : Show help information.
+- `-W <width>` : Wrap width for the speech bubble (default from config, otherwise 40). Must be a positive whole number.
+- `-t <characters>` : Thought-bubble characters (default from config, otherwise `(@)`).
+- `-c <message>` : Show a custom message instead of a random quote.
+- `-C` : Save the current wrap width, thought bubble and Kanye choice to the config file as the new defaults.
+- `-s` : Kanye selection mode: shows the three ASCII arts and saves the one you pick (1, 2 or 3).
+- `-i`, `--install` : Install `kanyesay` globally (see above).
+- `-h` : Show help.
+
+If the quote API can't be reached or returns no quote, `kanyesay` prints an error and exits with status 1.
 
 ### Examples
 
-1. **Display a Kanye quote with a custom wrap width:**
+```bash
+# A random quote, wrapped at 50 characters
+kanyesay -W 50
 
-   ```bash
-   kanyesay -W 50
-   ```
+# Your own message with a different thought bubble
+kanyesay -c "Stay humble, stay hungry." -t "(o)"
 
-2. **Display a custom message with a unique thought bubble:**
+# Same thing, message as plain arguments
+kanyesay -t "(o)" Stay humble, stay hungry.
 
-   ```bash
-   kanyesay -c "Stay humble, stay hungry." -t "(o)"
-   ```
+# Save new defaults
+kanyesay -W 60 -t "(*)" -C
 
-3. **Save the current settings as new defaults:**
+# Pick a different Kanye
+kanyesay -s
+```
 
-   ```bash
-   kanyesay -W 60 -t "(*)" -C
-   ```
+## Configuration file
 
-4. **Choose a Kanye ASCII art style:**
-
-   ```bash
-   kanyesay -s
-   ```
-
-   Select from three mini versions of Kanye ASCII art. Your choice will be saved in the config file.
-
-5. **Check dependencies only (for installation):**
-
-   ```bash
-   kanyesay -i
-   ```
-
-## Configuration File
-
-The configuration file is located at `~/.config/kanyesay/config.conf`. It stores your preferred wrap width, thought bubble characters, and selected Kanye ASCII art style.
-
-Example config file:
+`~/.config/kanyesay/config.conf` is created on first run. It holds one `key=value` per line; values may be wrapped in quotes.
 
 ```ini
 wrap_width=50
-thought_bubble="(@)"
+thought_bubble=(@)
 selected_kanye=1
 ```
 
-## Requirements
+## Development
 
-- `curl`
-- `jq`
+CI runs `bash -n`, ShellCheck and `tests/offline.sh`, which tests the offline paths with a temporary `HOME` and never calls the quote API. Run it locally with:
 
-If these dependencies are not installed, `kanyesay` can install them for you during the global installation process.
+```bash
+shellcheck kanyesay.sh tests/offline.sh
+bash tests/offline.sh
+```
 
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax check
+        run: bash -n kanyesay.sh tests/offline.sh
+      - name: ShellCheck
+        run: shellcheck kanyesay.sh tests/offline.sh
+      - name: Offline tests (no live API calls)
+        run: bash tests/offline.sh
